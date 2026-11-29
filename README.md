@@ -106,7 +106,9 @@ Customers must have a phone number from Cameroon (+237) or France (+33). It can 
 
 ## Putting it online
 
-Monetra is a Node.js server, so it needs a host that **runs Node.js** (Render, Railway, Fly.io, Koyeb, a VPS…). Static hosts such as GitHub Pages, Netlify or Vercel's static hosting only serve files and will show "page unavailable" or a 404.
+Monetra is a Node.js server, so it needs a host that **runs Node.js** (Render, Railway, Fly.io, Koyeb, a VPS…). Static or serverless hosts such as GitHub Pages, Netlify or Vercel cannot run it: they show "page unavailable" or a 404, and they have no disk to keep the database.
+
+The easiest is **Render**: the repository contains `render.yaml`, so on render.com choose **New → Blueprint**, pick the repository, enter `ADMIN_EMAIL` when asked, and Render creates the service with a 1 GB disk for the database (paid Starter plan, because Render has no disks on the free plan).
 
 On the host:
 

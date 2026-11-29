@@ -1,0 +1,22 @@
+# Render setup for Monetra (render.com → New → Blueprint → pick this repository).
+# A persistent disk keeps the database between restarts; Render only offers disks on paid plans.
+services:
+  - type: web
+    name: monetra
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      # Email of the first administrator. Its temporary password appears once in the Logs.
+      - key: ADMIN_EMAIL
+        sync: false
+    disk:
+      name: monetra-data
+      mountPath: /var/data
+      sizeGB: 1
