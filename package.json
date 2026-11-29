@@ -1,0 +1,11 @@
+{
+  "name": "clairsuivi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Refund claims management: customers file claims, a two-person staff team decides, admins manage accounts and data.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js"
+  }
+}
