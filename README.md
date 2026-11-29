@@ -104,7 +104,15 @@ Customers must have a phone number from Cameroon (+237) or France (+33). It can 
 | `HOSTED` | auto | `1` forces hosted mode on a platform Monetra does not recognise |
 | `ADMIN_EMAIL`, `ADMIN_NAME` | none | Create the first admin at start-up if there is none (password in the logs) |
 
-## Putting it online
+## Online from your own PC (free)
+
+Double-click **`Monetra en ligne.cmd`**. It starts Monetra on port 3001 (HTTPS settings on) and opens a free Cloudflare quick tunnel. In the window, look for the address ending in **`.trycloudflare.com`**: that is the public HTTPS address of the site; add `/admin` for the team sign-in. Requires Cloudflare's `cloudflared` (`winget install Cloudflare.cloudflared`).
+
+- The site is online only while the PC is on, awake and connected, and the window is open. Set Windows to never sleep while plugged in.
+- The quick-tunnel address **changes every time** the window is reopened. For a fixed address (for example `monetra.yourcompany.com`), use a free Cloudflare account, a domain name, and a named tunnel.
+- The data stays in `data/` on the PC: back it up.
+
+## Putting it online on a host
 
 Monetra is a Node.js server, so it needs a host that **runs Node.js** (Render, Railway, Fly.io, Koyeb, a VPS…). Static or serverless hosts such as GitHub Pages, Netlify or Vercel cannot run it: they show "page unavailable" or a 404, and they have no disk to keep the database.
 
