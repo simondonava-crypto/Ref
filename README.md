@@ -97,10 +97,25 @@ Customers must have a phone number from Cameroon (+237) or France (+33). It can 
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `3000` | Port to listen on |
-| `HOST` | `127.0.0.1` | Only this computer can connect. Use `0.0.0.0` to accept other machines |
+| `HOST` | `127.0.0.1` (`0.0.0.0` on a host) | Only this computer can connect. Use `0.0.0.0` to accept other machines |
 | `DATA_DIR` | `./data` | Where the database file is kept |
-| `COOKIE_SECURE` | off | Set to `1` when the site is served over HTTPS (required online) |
-| `TRUST_PROXY` | off | Set to `1` when behind a reverse proxy (nginx, Caddy, a host's load balancer) |
+| `COOKIE_SECURE` | off (on on a host) | Set to `1` when the site is served over HTTPS (required online) |
+| `TRUST_PROXY` | off (on on a host) | Set to `1` when behind a reverse proxy (nginx, Caddy, a host's load balancer) |
+| `HOSTED` | auto | `1` forces hosted mode on a platform Monetra does not recognise |
+| `ADMIN_EMAIL`, `ADMIN_NAME` | none | Create the first admin at start-up if there is none (password in the logs) |
+
+## Putting it online
+
+Monetra is a Node.js server, so it needs a host that **runs Node.js** (Render, Railway, Fly.io, Koyeb, a VPS…). Static hosts such as GitHub Pages, Netlify or Vercel's static hosting only serve files and will show "page unavailable" or a 404.
+
+On the host:
+
+- **Build command**: none (or `npm install`, there are no dependencies). **Start command**: `npm start`.
+- **Node.js version**: 22.13 or newer.
+- **Persistent disk**: mount one and set `DATA_DIR` to it (for example `/var/data`). Without it, the database is erased at every restart or redeploy.
+- **First admin**: set `ADMIN_EMAIL` (and optionally `ADMIN_NAME`), start the service, and read the temporary password in the host's **logs**. It is created only if no admin exists yet. Then remove `ADMIN_EMAIL`.
+
+On Render, Railway, Fly.io, Heroku, Koyeb and Google Cloud Run, Monetra detects the platform and switches to hosted mode by itself (listens on all interfaces, secure cookies, trusts the platform's proxy). On another host, set `HOSTED=1`.
 
 ## Backups
 

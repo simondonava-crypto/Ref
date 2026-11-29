@@ -9,10 +9,16 @@ const auth = require('./lib/auth');
 const money = require('./lib/money');
 const { parseCsv } = require('./lib/csv');
 
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = process.env.HOST || '127.0.0.1';
-const SECURE = process.env.COOKIE_SECURE === '1';
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+/* On a hosting platform (Render, Railway, Fly.io, Heroku, Koyeb, Google Cloud Run, or HOSTED=1) the site sits
+   behind the platform's HTTPS proxy: listen on every interface, send secure cookies and trust the proxy's
+   address header. On a PC it only listens to that PC. Each variable can still be set by hand. */
+const env = process.env;
+const ON_HOST = env.HOSTED === '1' || !!(env.RENDER || env.RAILWAY_ENVIRONMENT || env.FLY_APP_NAME || env.DYNO || env.KOYEB_APP_NAME || env.K_SERVICE);
+const flag = (v, dflt) => (v === undefined || v === '' ? dflt : v === '1');
+const PORT = Number(env.PORT) || 3000;
+const HOST = env.HOST || (ON_HOST ? '0.0.0.0' : '127.0.0.1');
+const SECURE = flag(env.COOKIE_SECURE, ON_HOST);
+const TRUST_PROXY = flag(env.TRUST_PROXY, ON_HOST);
 const PUBLIC = path.join(__dirname, 'public');
 
 /* The 4 stages of a claim. A claim can also be rejected before it is refunded. */
@@ -562,8 +568,26 @@ const server = http.createServer(async (req, res) => {
 
 auth.purgeExpired();
 setInterval(auth.purgeExpired, 3600e3).unref();
+/* First start on a host without a terminal: ADMIN_EMAIL (and optionally ADMIN_NAME) creates the first admin
+   and prints its temporary password once in the logs. Ignored as soon as an admin exists. */
+async function firstAdmin() {
+  if (q("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get().n) return;
+  const email = String(env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    console.log('No admin account yet. Create one with:  npm run create-admin -- you@example.com "Your Name"');
+    console.log('(or set ADMIN_EMAIL in the host settings and restart)');
+    return;
+  }
+  if (q('SELECT 1 FROM users WHERE email = ?').get(email)) { console.log(`ADMIN_EMAIL ${email} is already used by another account.`); return; }
+  const password = auth.tempPassword();
+  const hash = await auth.hashPassword(password);
+  q("INSERT INTO users (email, name, role, pass, created_at) VALUES (?, ?, 'admin', ?, ?)")
+    .run(email, String(env.ADMIN_NAME || 'Administrateur').trim().slice(0, 100) || 'Administrateur', hash, new Date().toISOString());
+  console.log(`Admin account created: ${email}`);
+  console.log(`Temporary password: ${password}  (shown once; choose your own at first sign-in)`);
+}
+
 server.listen(PORT, HOST, () => {
-  const admins = q("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get().n;
-  console.log(`Monetra is running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
-  if (!admins) console.log('No admin account yet. Create one with:  npm run create-admin -- you@example.com "Your Name"');
+  console.log(`Monetra is running at http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}${ON_HOST ? ' (hosted mode: HTTPS cookies, behind proxy)' : ''}`);
+  firstAdmin().catch(e => console.error('Could not create the first admin:', e));
 });
