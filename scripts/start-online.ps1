@@ -18,7 +18,7 @@ $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Silentl
 if (-not $busy) {
   # The site is reached over HTTPS through the tunnel: secure cookies, and the real visitor address comes from the tunnel.
   $env:PORT = "$port"; $env:HOST = '127.0.0.1'; $env:COOKIE_SECURE = '1'; $env:TRUST_PROXY = '1'
-  Start-Process -FilePath 'node' -ArgumentList '--disable-warning=ExperimentalWarning', 'server.js' -WorkingDirectory $root -WindowStyle Minimized
+  Start-Process -FilePath 'node' -ArgumentList 'monetra.js' -WorkingDirectory $root -WindowStyle Minimized
   for ($i = 0; $i -lt 30 -and -not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
 }
 Write-Host ""

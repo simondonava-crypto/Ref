@@ -1,8 +1,8 @@
 'use strict';
 /* Monetra server: the JSON API under /api (and, on a PC or a classic host, the site from public/).
    Every rule (who may see or change what, amount limits, two-person approval) is checked here.
-   - `npm start` runs it as a normal server.
-   - On Vercel, api/index.js hands each request to `handler` below; Vercel serves public/ itself. */
+   - `npm start` runs it as a normal server. (Not named server.js: Vercel would treat that name as a whole web server.)
+   - On Vercel, api/index.js hands each API request to `handler` below; Vercel serves public/ itself. */
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -564,7 +564,16 @@ async function handleApi(req, res, pathname) {
     if (m) { route = r; params = m.slice(1); break; }
   }
   if (!route) fail(404, 'e_notFound');
-  await startup();
+  try { await startup(); }
+  catch (e) {
+    /* The database cannot be used: say which kind of problem (never the details), and log the full reason. */
+    const m = String((e && e.message) || e), code = e && e.code;
+    console.error('Database unavailable:', m);
+    const reason = /DATABASE_URL is not set/.test(m) ? 'config'
+      : code === '28P01' || /password authentication|Tenant or user not found/i.test(m) ? 'password'
+      : /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|timeout|getaddrinfo/i.test(m) ? 'network' : 'other';
+    fail(503, 'e_db', { reason });
+  }
   const token = readCookie(req);
   const user = await auth.sessionUser(token);
   const roles = route[2];
