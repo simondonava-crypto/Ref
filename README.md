@@ -6,16 +6,20 @@ Monetra holds no money and sends no refunds. The company pays the refund through
 
 ## Requirements
 
-Node.js 22.13 or newer. There is nothing else to install: the database is SQLite, which is built into Node.js.
+Node.js 20 or newer, and `npm install` once. The data is kept in **PostgreSQL**:
+
+- **Online**: a hosted PostgreSQL such as **Supabase** (free plan available), given in `DATABASE_URL`.
+- **On a PC without `DATABASE_URL`**: a built-in PostgreSQL (PGlite) keeps the data in `data/pg`. Nothing to install; the very first start takes 1 to 2 minutes while it creates its files, then about 30 seconds.
 
 ## First start
 
 ```
+npm install
 npm run create-admin -- admin@company.com "Full Name"
 npm start
 ```
 
-1. The first command prints a temporary password.
+1. `create-admin` prints a temporary password.
 2. Open http://localhost:3000/admin (the team's sign-in page) and sign in. You will be asked to choose your own password.
 3. In **Settings**, enter the company name and the customer service contact.
 4. In **Users**, create the claims team (at least 2 people, because the person who verifies a claim cannot approve it) and the customer accounts. Each new account gets a temporary password, shown only once. Give it to the person privately.
@@ -98,11 +102,13 @@ Customers must have a phone number from Cameroon (+237) or France (+33). It can 
 |---|---|---|
 | `PORT` | `3000` | Port to listen on |
 | `HOST` | `127.0.0.1` (`0.0.0.0` on a host) | Only this computer can connect. Use `0.0.0.0` to accept other machines |
-| `DATA_DIR` | `./data` | Where the database file is kept |
+| `DATABASE_URL` | none | PostgreSQL connection string (Supabase: the *Transaction pooler* string). Without it, the built-in database in `DATA_DIR` is used |
+| `DATABASE_CA` | none | Optional: the database's CA certificate (PEM), to check its certificate. Without it the connection is encrypted but the certificate is not checked |
+| `DATA_DIR` | `./data` | Where the built-in database is kept (when there is no `DATABASE_URL`) |
 | `COOKIE_SECURE` | off (on on a host) | Set to `1` when the site is served over HTTPS (required online) |
 | `TRUST_PROXY` | off (on on a host) | Set to `1` when behind a reverse proxy (nginx, Caddy, a host's load balancer) |
-| `HOSTED` | auto | `1` forces hosted mode on a platform Monetra does not recognise |
-| `ADMIN_EMAIL`, `ADMIN_NAME` | none | Create the first admin at start-up if there is none (password in the logs) |
+| `HOSTED` | auto | `1` forces hosted mode on a platform Monetra does not recognise (Vercel, Render, Railway, Fly.io, Heroku, Koyeb and Cloud Run are recognised) |
+| `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` | none | Create the first admin at start-up if there is none. `ADMIN_PASSWORD` (10+ characters) is its temporary password; without it one is generated and printed in the logs. It must be changed at first sign-in |
 
 ## Online from your own PC (free)
 
@@ -110,31 +116,46 @@ Double-click **`Monetra en ligne.cmd`**. It starts Monetra on port 3001 (HTTPS s
 
 - The site is online only while the PC is on, awake and connected, and the window is open. Set Windows to never sleep while plugged in.
 - The quick-tunnel address **changes every time** the window is reopened. For a fixed address (for example `monetra.yourcompany.com`), use a free Cloudflare account, a domain name, and a named tunnel.
-- The data stays in `data/` on the PC: back it up.
+- Without `DATABASE_URL`, the data stays in `data/` on the PC: back it up.
 
-## Putting it online on a host
+## Online with Vercel and Supabase (always on)
 
-Monetra is a Node.js server, so it needs a host that **runs Node.js** (Render, Railway, Fly.io, Koyeb, a VPS…). Static or serverless hosts such as GitHub Pages, Netlify or Vercel cannot run it: they show "page unavailable" or a 404, and they have no disk to keep the database.
+The pages are served by Vercel, the server code runs as a Vercel function (`api/index.js`), and the data is in a Supabase PostgreSQL database. Both have free plans; check their current limits and terms (Vercel's free *Hobby* plan is for non-commercial use, and a free Supabase project is paused after a week without visits).
 
-The easiest is **Render**: the repository contains `render.yaml`, so on render.com choose **New → Blueprint**, pick the repository, enter `ADMIN_EMAIL` when asked, and Render creates the service with a 1 GB disk for the database (paid Starter plan, because Render has no disks on the free plan).
+**1. Supabase (the database)**
 
-On the host:
+1. On supabase.com, create a project. Pick the region **Central EU (Frankfurt)** and keep the database password somewhere safe.
+2. Click **Connect**, choose **Transaction pooler**, and copy the connection string (`postgresql://postgres.xxxx:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`). Replace `[YOUR-PASSWORD]` with the database password.
 
-- **Build command**: none (or `npm install`, there are no dependencies). **Start command**: `npm start`.
-- **Node.js version**: 22.13 or newer.
-- **Persistent disk**: mount one and set `DATA_DIR` to it (for example `/var/data`). Without it, the database is erased at every restart or redeploy.
-- **First admin**: set `ADMIN_EMAIL` (and optionally `ADMIN_NAME`), start the service, and read the temporary password in the host's **logs**. It is created only if no admin exists yet. Then remove `ADMIN_EMAIL`.
+Monetra creates its tables itself at the first visit, with row level security turned on so Supabase's public data API cannot read them.
 
-On Render, Railway, Fly.io, Heroku, Koyeb and Google Cloud Run, Monetra detects the platform and switches to hosted mode by itself (listens on all interfaces, secure cookies, trusts the platform's proxy). On another host, set `HOSTED=1`.
+**2. Vercel (the site)**
+
+1. Import the GitHub repository in Vercel (or open the existing project). Framework preset: **Other**. No build command. `vercel.json` already sets everything else (pages from `public/`, the API function, the Frankfurt region, security headers).
+2. In **Settings → Environment Variables**, add:
+   - `DATABASE_URL`: the Supabase connection string.
+   - `ADMIN_EMAIL`: the first administrator's email.
+   - `ADMIN_PASSWORD`: a temporary password for that admin (10+ characters).
+3. **Redeploy**. Open `https://your-project.vercel.app/admin`, sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and choose your own password.
+4. Remove `ADMIN_PASSWORD` from the environment variables (the admin already exists; it is never used again).
+
+Never put the connection string or passwords in the code or on GitHub: only in Vercel's environment variables.
+
+## Putting it online on another host
+
+Any host that **runs a Node.js server** works (Render, Railway, Fly.io, a VPS…), with `DATABASE_URL` pointing to PostgreSQL. **Start command**: `npm start`. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first admin, as above. Static hosts such as GitHub Pages or Netlify cannot run it.
+
+The repository also contains `render.yaml` for Render (**New → Blueprint**); with `DATABASE_URL` set it does not need the disk.
 
 ## Backups
 
-All data is in `data/clairsuivi.db`. Copy the whole `data` folder regularly, ideally with the server stopped.
+- **Supabase**: paid plans have daily backups. On the free plan, export regularly (Supabase dashboard → **Database → Backups**, or `pg_dump` with the connection string).
+- **Built-in database on a PC**: copy the whole `data` folder regularly, with the server stopped.
 
 ## Before real customers use it
 
-- Serve it only over **HTTPS** (for example behind Caddy or nginx), with `COOKIE_SECURE=1` and `TRUST_PROXY=1`.
-- Set up automatic backups of `data/`.
+- Serve it only over **HTTPS** (Vercel does this automatically; elsewhere for example behind Caddy or nginx, with `COOKIE_SECURE=1` and `TRUST_PROXY=1`).
+- Set up regular backups of the database.
 - Replace the privacy policy template (`public/js/pages.js`) with the company's own, reviewed by a lawyer.
 - Have the deployment reviewed by someone qualified in security.
 - Not included yet: email notifications, password reset by email, document upload, and a direct link to the payment system. Transactions come in through CSV import.
